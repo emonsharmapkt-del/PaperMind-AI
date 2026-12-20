@@ -1,0 +1,211 @@
+{
+  "name": "PaperMind AI - RAG Research Assistant",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Flow 1: Build the knowledge base\nRuns once per upload.\nUpload PDFs -> read and split into chunks -> turn into vectors (embeddings) -> store in the vector database.",
+        "height": 460,
+        "width": 900,
+        "color": 4
+      },
+      "id": "a1000000-0000-4000-8000-000000000001",
+      "name": "Note: Flow 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-60, -80]
+    },
+    {
+      "parameters": {
+        "content": "## Flow 2: Answer a question (this is RAG)\n**R**etrieve: search the papers for matching passages\n**A**ugment: hand those passages to the AI as evidence\n**G**enerate: Claude writes the answer with citations, or says \"Not found in your papers\"",
+        "height": 500,
+        "width": 900,
+        "color": 6
+      },
+      "id": "a1000000-0000-4000-8000-000000000002",
+      "name": "Note: Flow 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-60, 440]
+    },
+    {
+      "parameters": {
+        "formTitle": "PaperMind AI: upload your research papers",
+        "formDescription": "Upload the PDFs you want to ask questions about.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Research papers",
+              "fieldType": "file",
+              "multipleFiles": true,
+              "acceptFileTypes": ".pdf",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1000000-0000-4000-8000-000000000003",
+      "name": "Upload Papers (Form)",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [40, 80],
+      "webhookId": "b2000000-0000-4000-8000-000000000001"
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "memoryKey": "papermind_papers"
+      },
+      "id": "a1000000-0000-4000-8000-000000000004",
+      "name": "Store in Vector Database",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.1,
+      "position": [360, 80]
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "binaryMode": "allInputData",
+        "loader": "pdfLoader",
+        "options": {}
+      },
+      "id": "a1000000-0000-4000-8000-000000000005",
+      "name": "Read PDF Text",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1,
+      "position": [500, 280]
+    },
+    {
+      "parameters": {
+        "chunkSize": 1000,
+        "chunkOverlap": 200,
+        "options": {}
+      },
+      "id": "a1000000-0000-4000-8000-000000000006",
+      "name": "Split into Chunks",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [640, 420]
+    },
+    {
+      "parameters": {
+        "model": "text-embedding-3-small",
+        "options": {}
+      },
+      "id": "a1000000-0000-4000-8000-000000000007",
+      "name": "Create Embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [300, 280]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "a1000000-0000-4000-8000-000000000008",
+      "name": "Ask a Question (Chat)",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [40, 600],
+      "webhookId": "b2000000-0000-4000-8000-000000000002"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are PaperMind AI, a research assistant for psychology and behavioural science students.\n\nRules:\n1. Always use the papers_search tool before answering.\n2. Answer ONLY from the passages the tool returns. Never use outside knowledge.\n3. After every claim, cite the source paper and page number from the passage metadata, e.g. (Smith et al., p. 4).\n4. If the passages do not answer the question, reply exactly: \"Not found in your papers.\"\n5. When describing a study, mention its design, sample size and key result where available.\n6. Use clear, simple language suitable for a student."
+        }
+      },
+      "id": "a1000000-0000-4000-8000-000000000009",
+      "name": "PaperMind AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [360, 600]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-sonnet-5-5"
+        },
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "a1000000-0000-4000-8000-000000000010",
+      "name": "Claude (LLM)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [200, 800]
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 6
+      },
+      "id": "a1000000-0000-4000-8000-000000000011",
+      "name": "Chat Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [360, 800]
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolName": "papers_search",
+        "toolDescription": "Search the user's uploaded research papers. Returns the most relevant passages with their paper and page metadata.",
+        "memoryKey": "papermind_papers",
+        "topK": 6,
+        "includeDocumentMetadata": true
+      },
+      "id": "a1000000-0000-4000-8000-000000000012",
+      "name": "Retrieve from Papers",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.1,
+      "position": [540, 800]
+    },
+    {
+      "parameters": {
+        "model": "text-embedding-3-small",
+        "options": {}
+      },
+      "id": "a1000000-0000-4000-8000-000000000013",
+      "name": "Embed the Question",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [620, 960]
+    }
+  ],
+  "connections": {
+    "Upload Papers (Form)": {
+      "main": [[{ "node": "Store in Vector Database", "type": "main", "index": 0 }]]
+    },
+    "Read PDF Text": {
+      "ai_document": [[{ "node": "Store in Vector Database", "type": "ai_document", "index": 0 }]]
+    },
+    "Split into Chunks": {
+      "ai_textSplitter": [[{ "node": "Read PDF Text", "type": "ai_textSplitter", "index": 0 }]]
+    },
+    "Create Embeddings": {
+      "ai_embedding": [[{ "node": "Store in Vector Database", "type": "ai_embedding", "index": 0 }]]
+    },
+    "Ask a Question (Chat)": {
+      "main": [[{ "node": "PaperMind AI Agent", "type": "main", "index": 0 }]]
+    },
+    "Claude (LLM)": {
+      "ai_languageModel": [[{ "node": "PaperMind AI Agent", "type": "ai_languageModel", "index": 0 }]]
+    },
+    "Chat Memory": {
+      "ai_memory": [[{ "node": "PaperMind AI Agent", "type": "ai_memory", "index": 0 }]]
+    },
+    "Retrieve from Papers": {
+      "ai_tool": [[{ "node": "PaperMind AI Agent", "type": "ai_tool", "index": 0 }]]
+    },
+    "Embed the Question": {
+      "ai_embedding": [[{ "node": "Retrieve from Papers", "type": "ai_embedding", "index": 0 }]]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
